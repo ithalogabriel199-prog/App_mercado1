@@ -1,0 +1,596 @@
+# App de Registro de Produtos com Tela de Entrada
+
+Substitua seu código por este completo para conseguir entrar no app em modo teste.
+
+```html
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor de Pesos e Frequência</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: sans-serif;
+            background: #f4f4f9;
+            margin: 0;
+            padding: 0;
+        }
+
+        .login {
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .login-box,
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            width: 90%;
+            max-width: 600px;
+        }
+
+        .container {
+            display: none;
+            margin: 20px auto;
+        }
+
+        h2 {
+            text-align: center;
+            color: #2c3e50;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #219150;
+        }
+
+        .menu {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .menu button {
+            background: #3498db;
+        }
+
+        .menu button:hover {
+            background: #2980b9;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            padding: 10px;
+            border: 1px solid #eee;
+            text-align: left;
+        }
+
+        th {
+            background: #f8f9fa;
+        }
+
+        canvas {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="login" id="telaLogin">
+    <div class="login-box">
+        <h2>🔐 Entrar no App</h2>
+
+        <div class="input-group">
+            <label>Usuário</label>
+            <input type="text" id="usuario" placeholder="Digite o usuário">
+        </div>
+
+        <div class="input-group">
+            <label>Senha</label>
+            <input type="password" id="senha" placeholder="Digite a senha">
+        </div>
+
+        <button onclick="entrar()">Entrar</button>
+
+        <p style="text-align:center; margin-top:15px;">
+            Usuário teste: <b>admin</b><br>
+            Senha teste: <b>1234</b>
+        </p>
+    </div>
+</div>
+
+<div class="container" id="app">
+
+    <div class="menu">
+        <button onclick="inicio()">🏠 Início</button>
+        <button onclick="logout()">🚪 Sair</button>
+    </div>
+
+    <h2>📊 Registro de Produtos</h2>
+
+    <div class="input-group">
+        <label>Nome do Produto</label>
+        <input type="text" id="produto" placeholder="Ex: Arroz, Feijão, Café...">
+    </div>
+
+    <div class="input-group">
+        <label>Peso (kg/g)</label>
+        <input type="number" id="peso" step="0.01" placeholder="0.00">
+    </div>
+
+    <button onclick="registrar()">Registrar Pesagem</button>
+
+    <h3>Resumo Geral</h3>
+
+    <table id="tabelaResumo">
+        <thead>
+            <tr>
+                <th>Produto</th>
+                <th>Frequência</th>
+                <th>Peso Médio</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <canvas id="graficoFrequencia"></canvas>
+</div>
+
+<script>
+    let dados = JSON.parse(localStorage.getItem('pesagens')) || [];
+    let chart;
+
+    function entrar() {
+        const usuario = document.getElementById('usuario').value;
+        const senha = document.getElementById('senha').value;
+
+        if (usuario === 'admin' && senha === '1234') {
+            document.getElementById('telaLogin').style.display = 'none';
+            document.getElementById('app').style.display = 'block';
+            atualizarInterface();
+        } else {
+            alert('Usuário ou senha incorretos!');
+        }
+    }
+
+    function logout() {
+        document.getElementById('app').style.display = 'none';
+        document.getElementById('telaLogin').style.display = 'flex';
+    }
+
+    function inicio() {
+        window.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+        });
+    }
+
+    function registrar() {
+        const nome = document.getElementById('produto').value;
+        const peso = parseFloat(document.getElementById('peso').value);
+
+        if (!nome || isNaN(peso)) {
+            alert('Preencha os campos corretamente!');
+            return;
+        }
+
+        dados.push({
+            nome,
+            peso,
+            data: new Date().toLocaleDateString()
+        });
+
+        localStorage.setItem('pesagens', JSON.stringify(dados));
+
+        document.getElementById('produto').value = '';
+        document.getElementById('peso').value = '';
+
+        atualizarInterface();
+    }
+
+    function atualizarInterface() {
+        const resumo = {};
+
+        dados.forEach(item => {
+            if (!resumo[item.nome]) {
+                resumo[item.nome] = {
+                    qtd: 0,
+                    somaPeso: 0
+                };
+            }
+
+            resumo[item.nome].qtd++;
+            resumo[item.nome].somaPeso += item.peso;
+        });
+
+        const tbody = document.querySelector('#tabelaResumo tbody');
+        tbody.innerHTML = '';
+
+        const labels = [];
+        const valores = [];
+
+        for (let produto in resumo) {
+            const media = (resumo[produto].somaPeso / resumo[produto].qtd).toFixed(2);
+
+            tbody.innerHTML += `
+                <tr>
+                    <td>${produto}</td>
+                    <td>${resumo[produto].qtd}x</td>
+                    <td>${media}</td>
+                </tr>
+            `;
+
+            labels.push(produto);
+            valores.push(resumo[produto].qtd);
+        }
+
+        renderizarGrafico(labels, valores);
+    }
+
+    function renderizarGrafico(labels, valores) {
+        const ctx = document.getElementById('graficoFrequencia').getContext('2d');
+
+        if (chart) chart.destroy();
+
+        chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Frequência de Pesagem',
+                    data: valores,
+                    backgroundColor: '#3498db'
+                }]
+            },
+            options: {
+                responsive: true
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
+```
+
+Login de teste:
+
+* Usuário: admin
+* Senha: 1234
+# App de Registro de Produtos com Tela de Entrada
+
+Substitua seu código por este completo para conseguir entrar no app em modo teste.
+
+```html
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor de Pesos e Frequência</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: sans-serif;
+            background: #f4f4f9;
+            margin: 0;
+            padding: 0;
+        }
+
+        .login {
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .login-box,
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            width: 90%;
+            max-width: 600px;
+        }
+
+        .container {
+            display: none;
+            margin: 20px auto;
+        }
+
+        h2 {
+            text-align: center;
+            color: #2c3e50;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #219150;
+        }
+
+        .menu {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .menu button {
+            background: #3498db;
+        }
+
+        .menu button:hover {
+            background: #2980b9;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            padding: 10px;
+            border: 1px solid #eee;
+            text-align: left;
+        }
+
+        th {
+            background: #f8f9fa;
+        }
+
+        canvas {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="login" id="telaLogin">
+    <div class="login-box">
+        <h2>🔐 Entrar no App</h2>
+
+        <div class="input-group">
+            <label>Usuário</label>
+            <input type="text" id="usuario" placeholder="Digite o usuário">
+        </div>
+
+        <div class="input-group">
+            <label>Senha</label>
+            <input type="password" id="senha" placeholder="Digite a senha">
+        </div>
+
+        <button onclick="entrar()">Entrar</button>
+
+        <p style="text-align:center; margin-top:15px;">
+            Usuário teste: <b>admin</b><br>
+            Senha teste: <b>1234</b>
+        </p>
+    </div>
+</div>
+
+<div class="container" id="app">
+
+    <div class="menu">
+        <button onclick="inicio()">🏠 Início</button>
+        <button onclick="logout()">🚪 Sair</button>
+    </div>
+
+    <h2>📊 Registro de Produtos</h2>
+
+    <div class="input-group">
+        <label>Nome do Produto</label>
+        <input type="text" id="produto" placeholder="Ex: Arroz, Feijão, Café...">
+    </div>
+
+    <div class="input-group">
+        <label>Peso (kg/g)</label>
+        <input type="number" id="peso" step="0.01" placeholder="0.00">
+    </div>
+
+    <button onclick="registrar()">Registrar Pesagem</button>
+
+    <h3>Resumo Geral</h3>
+
+    <table id="tabelaResumo">
+        <thead>
+            <tr>
+                <th>Produto</th>
+                <th>Frequência</th>
+                <th>Peso Médio</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <canvas id="graficoFrequencia"></canvas>
+</div>
+
+<script>
+    let dados = JSON.parse(localStorage.getItem('pesagens')) || [];
+    let chart;
+
+    function entrar() {
+        const usuario = document.getElementById('usuario').value;
+        const senha = document.getElementById('senha').value;
+
+        if (usuario === 'admin' && senha === '1234') {
+            document.getElementById('telaLogin').style.display = 'none';
+            document.getElementById('app').style.display = 'block';
+            atualizarInterface();
+        } else {
+            alert('Usuário ou senha incorretos!');
+        }
+    }
+
+    function logout() {
+        document.getElementById('app').style.display = 'none';
+        document.getElementById('telaLogin').style.display = 'flex';
+    }
+
+    function inicio() {
+        window.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+        });
+    }
+
+    function registrar() {
+        const nome = document.getElementById('produto').value;
+        const peso = parseFloat(document.getElementById('peso').value);
+
+        if (!nome || isNaN(peso)) {
+            alert('Preencha os campos corretamente!');
+            return;
+        }
+
+        dados.push({
+            nome,
+            peso,
+            data: new Date().toLocaleDateString()
+        });
+
+        localStorage.setItem('pesagens', JSON.stringify(dados));
+
+        document.getElementById('produto').value = '';
+        document.getElementById('peso').value = '';
+
+        atualizarInterface();
+    }
+
+    function atualizarInterface() {
+        const resumo = {};
+
+        dados.forEach(item => {
+            if (!resumo[item.nome]) {
+                resumo[item.nome] = {
+                    qtd: 0,
+                    somaPeso: 0
+                };
+            }
+
+            resumo[item.nome].qtd++;
+            resumo[item.nome].somaPeso += item.peso;
+        });
+
+        const tbody = document.querySelector('#tabelaResumo tbody');
+        tbody.innerHTML = '';
+
+        const labels = [];
+        const valores = [];
+
+        for (let produto in resumo) {
+            const media = (resumo[produto].somaPeso / resumo[produto].qtd).toFixed(2);
+
+            tbody.innerHTML += `
+                <tr>
+                    <td>${produto}</td>
+                    <td>${resumo[produto].qtd}x</td>
+                    <td>${media}</td>
+                </tr>
+            `;
+
+            labels.push(produto);
+            valores.push(resumo[produto].qtd);
+        }
+
+        renderizarGrafico(labels, valores);
+    }
+
+    function renderizarGrafico(labels, valores) {
+        const ctx = document.getElementById('graficoFrequencia').getContext('2d');
+
+        if (chart) chart.destroy();
+
+        chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Frequência de Pesagem',
+                    data: valores,
+                    backgroundColor: '#3498db'
+                }]
+            },
+            options: {
+                responsive: true
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
+```
+
